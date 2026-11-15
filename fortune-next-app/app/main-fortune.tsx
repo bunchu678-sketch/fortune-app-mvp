@@ -5,7 +5,7 @@ import { useAuth, useActiveView, API_BASE } from "./auth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronDown, Loader2, RotateCcw, Sparkles } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { executionRequestIds } from "./execution-request";
 import { formatJstDate } from "./jst-date";
 import GogyoFigure from "./gogyo-figure";
@@ -135,11 +135,11 @@ function MariPersonalityStar({ name }: { name: string }) {
   </dd>;
 }
 
-function PlainTable({ rows }: { rows: any[] }) {
+function PlainTable({ rows, className, rowLabel }: { rows: any[]; className?: string; rowLabel?: (value: string) => ReactNode }) {
   if (!rows.length) return <p className="empty">表示できる項目がありません。</p>;
   const columns = Object.keys(rows[0]);
   return (
-    <div className="tableWrap">
+    <div className={className ? `tableWrap ${className}` : "tableWrap"}>
       <table>
         <thead>
           <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
@@ -147,7 +147,8 @@ function PlainTable({ rows }: { rows: any[] }) {
         <tbody>
           {rows.map((row, rowIndex) => (
             <tr key={rowIndex}>
-              {columns.map((column) => <td key={column}>{String(row[column] ?? "")}</td>)}
+              {columns.map((column, columnIndex) => <td key={column}>{columnIndex === 0 && rowLabel
+                ? rowLabel(String(row[column] ?? "")) : String(row[column] ?? "")}</td>)}
             </tr>
           ))}
         </tbody>
@@ -297,7 +298,8 @@ function ResultView({ result, form, manualChoices, memo, onMemoChange, pastMemos
       ) : null}
 
       <Section id="meishiki" title="命式表">
-        <PlainTable rows={asRows(result.meishiki_table)} />
+        <PlainTable rows={asRows(result.meishiki_table)} className={readingOnly ? "teacherMeishikiTable" : undefined}
+          rowLabel={readingOnly ? value => value === "蔵干通変星" ? <>蔵干<wbr />通変星</> : value : undefined} />
         {kubou ? <div className="meishikiKubou"><span>空亡</span><strong>{kubou}</strong></div> : null}
       </Section>
 
@@ -596,6 +598,7 @@ export default function MainFortune({ mode, organizationId, organizationName }: 
     try {
       const effectiveForm = { ...form, name: displayName(form), furigana: displayKana(form),
         readingDate: form.readingDate || formatJstDate(new Date()),
+        ...(readingOnly ? { consultation: "" } : {}),
         ...(organizationId ? { specificDatetimeEnabled: false } : {}) };
       if (!readingOnly && !historyLink && user) {
         try {
@@ -744,11 +747,11 @@ export default function MainFortune({ mode, organizationId, organizationName }: 
               <h2>基本情報</h2>
             </div>
 
-            <div className="fieldPair">
+            <div className="fieldPair nameFieldPair">
               <label>姓<input value={form.surname} onChange={event => updateForm("surname", event.target.value)} /></label>
               <label>名<input value={form.givenName} onChange={event => updateForm("givenName", event.target.value)} /></label>
             </div>
-            <div className="fieldPair">
+            <div className="fieldPair nameFieldPair">
               <label>ふりがな（せい）<input value={form.surnameKana} onChange={event => updateForm("surnameKana", event.target.value)} /></label>
               <label>ふりがな（めい）<input value={form.givenNameKana} onChange={event => updateForm("givenNameKana", event.target.value)} /></label>
             </div>
@@ -802,10 +805,10 @@ export default function MainFortune({ mode, organizationId, organizationName }: 
               </label>
             </div>
 
-            <label>
+            {!readingOnly ? <label>
               相談内容
               <textarea value={form.consultation} onChange={(event) => updateForm("consultation", event.target.value)} />
-            </label>
+            </label> : null}
 
             {!organizationId ? <>
             <label className="checkLine prominent">
