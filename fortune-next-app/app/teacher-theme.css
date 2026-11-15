@@ -132,6 +132,13 @@ html[data-teacher-theme] :is(.inputPanel,.inputPanel label,.inputPanel input,.in
   html[data-reading-only="true"] .inputPanel .nameFieldPair { grid-template-columns: repeat(2,minmax(0,1fr)); }
   html[data-reading-only="true"] .inputPanel :is(label,.fieldPair,.timeLine) { min-width: 0; }
   html[data-reading-only="true"] .inputPanel :is(input:not([type="checkbox"]),select) { min-width: 0; max-width: 100%; min-height: 44px; }
+  /* iOS native date/time styling can force content-box despite width: 100%. */
+  html[data-reading-only="true"] .inputPanel :is(input:not([type="checkbox"]),select) { box-sizing: border-box; width: 100%; min-inline-size: 0; max-inline-size: 100%; }
+  html[data-reading-only="true"] .inputPanel input:is([type="date"],[type="time"]) { -webkit-appearance: none; appearance: none; }
+  html[data-reading-only="true"] .inputPanel input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+  html[data-reading-only="true"] .inputPanel input::-webkit-datetime-edit { min-width: 0; padding: 0; }
+  html[data-reading-only="true"] .inputPanel .fieldPair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  html[data-reading-only="true"] .inputPanel .timeLine { grid-template-columns: minmax(0,1fr) auto; }
   /* Keep every pillar and calculated value in the original table on small screens. */
   html[data-teacher-theme] #meishiki .teacherMeishikiTable table { min-width: 0; table-layout: fixed; }
   html[data-teacher-theme] #meishiki .teacherMeishikiTable :is(th,td) { padding: 8px 3px; text-align: center; word-break: normal; overflow-wrap: anywhere; }
@@ -140,4 +147,7 @@ html[data-teacher-theme] :is(.inputPanel,.inputPanel label,.inputPanel input,.in
 }
 @media(max-width: 360px) {
   html[data-teacher-theme] .resultStack #meishiki .teacherMeishikiTable td:not(:first-child) { font-size: 1rem; }
+}
+@media(max-width: 560px) {
+  html[data-reading-only="true"] .inputPanel :is(.fieldPair:not(.nameFieldPair),.timeLine) { grid-template-columns: minmax(0,1fr); }
 }
