@@ -155,7 +155,8 @@ class GuardedWorkspace:
         self._data_acl_checked=False
         for name in (() if action=='transfer' else ('vps-state',) if config['role']=='vps' else ('pc-state',)):
             self.path(name).mkdir(mode=0o700,exist_ok=True)
-        self.schedule=BackupSchedule.parse(config['generation_times_jst'],config['pull_delay_minutes'])
+        self.schedule=BackupSchedule.parse(config['generation_times_jst'],config['pull_delay_minutes'],
+                                           config.get('schedule_transition'))
         if config['role']=='vps' and action=='generate':self.source_lab=ConfiguredSQLiteSource(self)
 
     def validate_markers(self,*,include_data=True):

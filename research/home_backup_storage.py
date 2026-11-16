@@ -62,12 +62,13 @@ class BackupSchedule:
         raise LabFailure('explicit_synthetic_schedule_required')
 
     @classmethod
-    def parse(cls, text, delay_minutes):
+    def parse(cls, text, delay_minutes, transition=None):
         if not re.fullmatch(r'\d{2}:\d{2}(,\d{2}:\d{2}){0,3}',text) or type(delay_minutes) is not int:
             raise LabFailure('explicit_synthetic_schedule_required')
         try: times=tuple(wall_time.fromisoformat(value) for value in text.split(','))
         except ValueError: raise LabFailure('explicit_synthetic_schedule_required') from None
-        return cls(times,pull_delay=timedelta(minutes=delay_minutes))
+        current=cls(times,pull_delay=timedelta(minutes=delay_minutes))
+        return TransitionSchedule(current,transition) if transition is not None else current
 
     def anchor(self, now):
         local=instant(now).astimezone(JST)
@@ -103,6 +104,47 @@ class BackupSchedule:
 
 def slot(now, schedule):
     return BackupSchedule.coerce(schedule).key(BackupSchedule.coerce(schedule).anchor(now))
+
+
+class TransitionSchedule(BackupSchedule):
+    """Keep existing receipts valid across an explicit, non-backfilled change.
+
+    Only slots through previous_until belong to the old schedule. New slots
+    begin at first_generation_at; cancelled slots between them are not gaps.
+    """
+    def __init__(self,current,transition):
+        if (not isinstance(transition,dict) or set(transition)!=
+                {'previous_times_jst','previous_until','first_generation_at'}):
+            raise LabFailure('schedule_transition_invalid')
+        try:
+            self.old=BackupSchedule.parse(transition['previous_times_jst'],int(current.pull_delay.total_seconds()/60))
+            self.last=instant(datetime.fromisoformat(transition['previous_until'])).astimezone(JST)
+            self.first=instant(datetime.fromisoformat(transition['first_generation_at'])).astimezone(JST)
+            if (self.old.key(self.last)!=self.last.isoformat(timespec='minutes')
+                    or current.key(self.first)!=self.first.isoformat(timespec='minutes')
+                    or self.last.second or self.last.microsecond or self.first.second or self.first.microsecond
+                    or not timedelta(0)<self.first-self.last<=timedelta(days=2)):
+                raise ValueError()
+        except Exception:
+            raise LabFailure('schedule_transition_invalid') from None
+        super().__init__(current.times,pull_delay=current.pull_delay,
+                         generation_window=current.generation_window,alert_grace=current.alert_grace)
+
+    def anchor(self,now):
+        now=instant(now)
+        return super().anchor(now) if now>=self.first else min(self.old.anchor(now),self.last)
+
+    def key(self,anchor):
+        anchor=instant(anchor)
+        if anchor>=self.first:return super().key(anchor)
+        if anchor<=self.last:return self.old.key(anchor)
+        raise LabFailure('slot_not_in_schedule')
+
+    def next(self,anchor):
+        anchor=instant(anchor)
+        self.key(anchor)  # A cancelled or unknown slot must not become valid.
+        if anchor>=self.first:return super().next(anchor)
+        return self.old.next(anchor) if anchor<self.last else self.first
 
 
 class OwnedHomeLab:
