@@ -2,6 +2,9 @@
 const nextConfig = {
   reactStrictMode: true,
   async rewrites() {
+    // This surface serves pages. The public ingress owns its API routes.
+    if (process.env.FORTUNE_DEPLOYMENT_SURFACE === "admin") return [];
+
     return [
       {
         source: "/api/:path*",
